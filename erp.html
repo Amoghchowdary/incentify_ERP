@@ -623,10 +623,10 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
 </div>
 <div class="page" id="page-quotation">
   <div class="page-title">📑 Quotations</div>
-  <div class="page-subtitle">Create a quote using the existing invoice editor, approve it, then convert it into a linked invoice. Local frontend preview.</div>
+  <div class="page-subtitle">Create, revise, approve and convert quotations directly in this workspace. Draft quotations do not create receivables or earnings.</div>
   <div class="q-toolbar">
     <button class="btn-primary" type="button" onclick="startQuotation()">+ New Quotation</button>
-    <button class="btn-secondary" type="button" onclick="renderQuotations()">↻ Refresh</button>
+    <button class="btn-secondary" type="button" onclick="v13Quote.refresh()">↻ Refresh</button>
   </div>
   <div id="q-editor" class="q-panel" hidden>
     <div class="form-section-title">Quotation Details</div>
@@ -636,8 +636,17 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
       <div class="field-group"><label>Quotation Status</label><select id="q-status"><option value="draft">Draft</option><option value="sent">Sent</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select></div>
       <div class="field-group"><label>Internal Notes</label><input id="q-notes" placeholder="Optional terms or notes"></div>
     </div>
-    <p class="q-help">Use the Tax Invoice editor to enter or revise customer information, products, HSN/SAC codes, quantity, rates, and tax. Then return here to save the quotation. Creating a quotation does not create a sale or an invoice.</p>
-    <div class="q-toolbar"><button class="btn-primary" type="button" onclick="saveQuotation()">💾 Save Quotation From Invoice Editor</button><button class="btn-secondary" type="button" onclick="showPage('invoice')">↗ Edit Items in Invoice Editor</button><button class="btn-secondary" type="button" onclick="closeQuotationEditor()">Cancel</button></div>
+    <div class="v13-quote-fields">
+      <label>Customer / business name<input id="v13-q-customer" required placeholder="Customer or business"></label>
+      <label>Email<input id="v13-q-email" type="email" placeholder="customer@example.com"></label>
+      <label>Quotation date<input id="v13-q-issued" type="date"></label>
+      <label>Customer GSTIN (if applicable)<input id="v13-q-gstin" placeholder="Optional"></label>
+    </div>
+    <div class="v13-quote-head"><strong>Products and services</strong><button class="btn-secondary" type="button" onclick="v13Quote.addLine()">+ Add item</button></div>
+    <div class="q-table-wrap"><table class="q-table"><thead><tr><th>Description</th><th>HSN / SAC</th><th>Qty</th><th>Rate (₹)</th><th>GST %</th><th>Amount</th><th>Remove</th></tr></thead><tbody id="v13-q-items"></tbody></table></div>
+    <div class="v13-q-total"><span id="v13-q-totals">Estimated total: ₹0.00</span><small>Rates and tax classification must be verified before invoice issuance. No receivables created.</small></div>
+    <div id="v13-q-feedback" role="status" aria-live="polite"></div>
+    <div class="q-toolbar"><button class="btn-primary" type="button" onclick="saveQuotation()">💾 Save Quotation</button><button class="btn-secondary" type="button" onclick="closeQuotationEditor()">Cancel</button></div>
   </div>
   <div class="q-panel"><div class="form-section-title">Quotation Register</div><div class="q-table-wrap"><table class="q-table"><thead><tr><th>Quotation</th><th>Customer</th><th>Valid Until</th><th>Value</th><th>Status</th><th>Linked Invoice</th><th>Actions</th></tr></thead><tbody id="q-list"><tr><td colspan="7">No quotations saved.</td></tr></tbody></table></div></div>
 </div>
@@ -701,6 +710,10 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
 </div>
 
 <div class="page" id="page-invoice">
+  <div class="v13-invoice-profile"><strong>Approved business issuing this invoice</strong>
+    <select id="v13-invoice-profile" aria-label="Approved business branch" onchange="v13Branch.preview()"><option value="default">Registered office / default business</option></select>
+    <small>Sales may select an administrator-approved branch. Legal company name, GSTIN, invoicing entity and bank accounts remain controlled by the administrator.</small>
+  </div>
   <div class="page-title">Create Invoice</div><div class="v79-hint" id="v79-catalog-type-info">Choose saved items or enter them manually. <a href="#" onclick="showPage('catalog');return false">Manage items &amp; services</a></div>
   <div class="page-subtitle" id="invoice-business-subtitle">Create, preview and save invoices</div>
   <div class="invoice-layout">
@@ -1075,6 +1088,7 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
       <button class="v91-finance-link active" data-finance="analysis" aria-current="page" type="button" onclick="v91SelectFinance('analysis')">📈 Company Analysis</button>
       <button class="v91-finance-link" data-finance="accounts" type="button" onclick="v91SelectFinance('accounts')">🏢 Assets &amp; Liabilities</button>
       <button class="v91-finance-link" data-finance="monthly" type="button" onclick="v91SelectFinance('monthly')">📅 Monthly Performance</button>
+      <button class="v91-finance-link" data-finance="company-ledger" type="button" onclick="v91SelectFinance('company-ledger')">📚 Company Entry Ledger</button>
       <button class="v91-finance-link" data-finance="workbook" type="button" onclick="v91SelectFinance('workbook')">📒 Financial Workbook</button>
       <button class="v91-finance-link" data-finance="expenses" type="button" onclick="v91SelectFinance('expenses')">💸 Expenses</button>
       <button class="v91-finance-link" data-finance="earnings" type="button" onclick="v91SelectFinance('earnings')">💵 Earnings</button>
@@ -1193,6 +1207,27 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
       <div class="v92-pagination"><button type="button" id="v92-prev" class="btn-secondary" onclick="v92Finance.page(-1)">Previous 50</button><span id="v92-page-status"></span><button type="button" id="v92-next" class="btn-secondary" onclick="v92Finance.page(1)">Next 50</button></div><p id="v92-review-status" class="v91-footnote" role="status"></p>
     </section><p class="v91-footnote">Transactions are preserved in detail. Posting to financial accounts is a separate authorized action; matching existing invoices or expenses never creates a duplicate journal. XLSX and PDF bank statements must first be exported to CSV by the bank.</p>
   </div>
+  <div class="hist-section" id="fin-company-ledger">
+    <div class="v91-heading"><div><h3>Company Entry Ledger</h3><p>Day-wise, month-wise and quarter-wise financial entries, CAPEX, OPEX, capital, debts and working balances.</p></div><button type="button" class="btn-secondary" onclick="v91SelectFinance('accounts')">Assets &amp; Liabilities</button></div>
+    <section class="v91-panel v13-ledger-panel">
+      <div class="v13-ledger-filters"><label>Period<select id="v13-ledger-period"><option value="day">Day</option><option value="month" selected>Month</option><option value="quarter">Quarter</option><option value="year">Financial year (Apr–Mar)</option></select></label><label>Reference date<input id="v13-ledger-date" type="date"></label><button type="button" class="btn-secondary" onclick="v13Finance.render()">Refresh ledger</button></div>
+      <div id="v13-ledger-metrics" class="v13-ledger-metrics"></div><p id="v13-ledger-range" class="v91-footnote"></p>
+      <div class="payments-table-wrap"><table class="bill-table"><thead><tr><th>Date</th><th>Reference</th><th>Record source</th><th>Account</th><th>Category</th><th>Debit</th><th>Credit</th><th>Posting</th></tr></thead><tbody id="v13-ledger-rows"></tbody></table></div>
+      <p id="v13-ledger-note" class="v91-footnote"></p>
+    </section>
+    <section class="v91-panel v13-ledger-panel"><h4>Post a balanced accounting entry</h4><p class="v91-footnote">Manual entries affect financial reports. Bank imports and invoice source records stay separate until reconciled, preventing double posting.</p>
+      <form class="v13-ledger-form" onsubmit="event.preventDefault();v13Finance.post()">
+        <label>Date<input type="date" id="v13-j-date" required></label>
+        <label>Classification<select id="v13-j-category"><option value="OPEX">OPEX / Operating Expense</option><option value="CAPEX">CAPEX / Capital Expenditure</option><option value="FUND">Capital, Loan or Fund</option><option value="OTHER">General Entry</option></select></label>
+        <label>Debit account<select id="v13-j-debit" required></select></label><label>Credit account<select id="v13-j-credit" required></select></label>
+        <label>Amount (₹)<input id="v13-j-amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Reference<input id="v13-j-ref" maxlength="80" placeholder="Voucher / bank ref"></label>
+        <label class="v13-wide">Entry description<input id="v13-j-description" maxlength="250" required placeholder="Purpose and counterparty"></label>
+        <button class="btn-primary" type="submit">Post to company ledger</button>
+      </form>
+      <p class="v91-footnote">Review debit/credit account classifications with the company's accountant. This is not an audited statement or statutory filing.</p>
+    </section>
+  </div>
   <div class="hist-section" id="fin-workbook">
     <div class="v91-heading"><div><h3>Financial Workbook</h3><p>One consolidated view of company finances. Entries from invoices, bills, income and expenses remain traceable to their sources.</p></div><button type="button" class="btn-secondary" onclick="v91Finance.exportCSV()">Download workbook CSV</button></div>
     <div id="v91-workbook-cards"></div>
@@ -1290,6 +1325,12 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
 
 <!-- ═══ BUSINESS SETTINGS ═══ -->
 <div class="page" id="page-settings">
+  <section class="v13-invoice-profile" id="v13-branch-admin"><strong>Approved Invoice Branches</strong>
+    <small>Quick setup for Sales: add a branch label and address under this company's EXISTING legal identity and GST registration. Do not use for a separate GST registration or legal entity.</small>
+    <div class="v13-quote-fields"><label>Branch name<input id="v13-branch-name" maxlength="100" placeholder="Example: Head Office"></label><label>Address / location<input id="v13-branch-address" maxlength="250" placeholder="Branch address"></label><label>Contact phone<input id="v13-branch-phone" maxlength="30" placeholder="Optional"></label></div>
+    <div><button class="btn-secondary" type="button" onclick="v13Branch.add()">+ Save approved branch</button></div>
+    <div id="v13-branch-list" class="v13-muted" aria-live="polite"></div>
+  </section>
   <div class="page-title">Business Settings</div><section class="v85-card"><h3>Business setup · Start here</h3><p>Configure once. Sales documents use your saved business defaults.</p><div class="v85-grid"><label>Business activity<select id="v85-business-kind"><option value="retail">Retail / trading</option><option value="services">Services</option><option value="manufacture">Manufacturing</option><option value="mixed">Goods and services</option></select></label><label>Customers<select id="v85-client-kind"><option value="b2c">Consumers (B2C)</option><option value="b2b">Businesses (B2B)</option><option value="both">Both</option></select></label><label>Do you export?<select id="v85-export-kind"><option value="no">No, India only</option><option value="goods">Yes, goods</option><option value="services">Yes, services</option><option value="both">Both goods and services</option></select></label><label>Inventory tracking<select id="v85-track-stock"><option value="no">No</option><option value="yes">Yes</option></select></label></div><button type="button" class="btn-primary" onclick="v85SaveSetup()">Save Business Profile</button><p id="v85-setup-status" class="v85-status">Business profile is stored locally for this demo; statutory tax settings remain in the existing fields below.</p></section>
   <div class="page-subtitle">Configure invoice branding and registered business identity without changing billing operations.</div>
   <div class="settings-note">Business identity saved here is the master identity for invoice previews, exported PDFs, vouchers, and document branding. Saving these fields does not require a Razorpay connection.</div>
@@ -1690,7 +1731,7 @@ function logActivity(type, message, detail) {
 }
 
 // ── ROLE ACCESS ───────────────────────────────────────────
-const SALES_ALLOWED_PAGES = new Set(['invoice','invoices','payments']);
+const SALES_ALLOWED_PAGES = new Set(['invoice','invoices','payments','quotation']);
 let salesPaymentFilter='all';
 let salesPaymentQuery='';
 function currentErpRole(){
@@ -1700,9 +1741,9 @@ function isSalesUser(){return currentErpRole()==='SALES';}
 function applyRoleAccess(){
   if(!isSalesUser())return;
   document.body.dataset.erpRole='SALES';
-  document.querySelectorAll('#v79-sales-sidebar button[data-sales-page]').forEach(b=>{b.hidden=b.dataset.salesPage!=='invoice';});
+  document.querySelectorAll('#v79-sales-sidebar button[data-sales-page]').forEach(b=>{b.hidden=!['invoice','quotation'].includes(b.dataset.salesPage);});
   document.querySelectorAll('#page-invoice .v74-setting-shortcut, #page-invoice .quotation-actions-note, #page-invoice .v79-hint a').forEach(b=>b.hidden=true);
-  document.querySelectorAll('#page-invoice button').forEach(b=>{if(/quotation/i.test(b.textContent||''))b.hidden=true;});
+  // Sales may create and manage quotations, but cannot change company-wide business settings.
   document.querySelectorAll('.tb-tab').forEach(tab=>{
     const m=String(tab.getAttribute('onclick')||'').match(/showPage\('([^']+)'\)/);
     if(tab.id!=='v79-sales-tab'&&(!m||!SALES_ALLOWED_PAGES.has(m[1])))tab.style.display='none';
@@ -3442,6 +3483,10 @@ function reconcileInvoiceFinancialLinks(){
 }
 async function deleteInvoiceCascade(id){
   const inv=DB.invoices.find(i=>i.id===id);if(!inv)return false;
+  if(isSalesUser()){toast('Only Finance/Admin can delete invoices.',true);return false;}
+  const v13BeforeDB=JSON.parse(JSON.stringify(DB));
+  if(Number(inv.amountPaid||0)>0||['paid','partial'].includes(String(inv.status||'').toLowerCase())){toast('Paid/partially paid invoices must be reversed through accountant-reviewed credit notes, not deleted.',true);return false;}
+  if((DB.paymentRequests||[]).some(r=>r.client_invoice_id===id)||(DB.paymentTransactions||[]).some(r=>r.invoiceId===id)){toast('Invoice has payment links or transactions; cancel/reconcile them before removal.',true);return false;}
   const linkedRequests=(DB.paymentRequests||[]).filter(r=>r.client_invoice_id===id);
   const active=linkedRequests.filter(r=>['created','partially_paid'].includes(String(r.status||'').toLowerCase()));
   for(const req of active){
@@ -3463,7 +3508,7 @@ async function deleteInvoiceCascade(id){
   DB.paymentRequests=(DB.paymentRequests||[]).filter(r=>r.client_invoice_id!==id);
   if(currentEditingInvoiceId===id)currentEditingInvoiceId=null;
   logActivity('inv-delete','Invoice and linked finance records deleted',inv.number+' ('+inv.customer+')');
-  persistDB();
+  if(!(await v13ConfirmInvoiceCommit(v13BeforeDB))){return false;}
   renderDashboard();renderFinanceSummary();
   if(document.getElementById('page-history')?.classList.contains('active'))renderHistory();
   if(document.getElementById('page-invoices')?.classList.contains('active'))renderInvList();
@@ -3490,12 +3535,14 @@ async function saveInvoice(options={}){
     }catch(error){toast('❌ Cloud invoice number could not be reserved: '+(error.message||error),true);return null;}
   }
   generateInvoice();const totals=calculateInvoiceTaxBreakdown(true);if(!totals.valid){toast('⚠️ '+totals.error,true);return null;}const {sub,disc,taxableValue,taxRate,tax,cgst,sgst,utgst,igst,taxType,localTaxName,supplierStateCode,supplierState,placeOfSupplyCode,placeOfSupplyState,grand}=totals;
+  const v13BeforeDB=JSON.parse(JSON.stringify(DB));
   const existingIndex=DB.invoices.findIndex(i=>i.id===currentEditingInvoiceId||i.number===num);const old=existingIndex>=0?DB.invoices[existingIndex]:{};const parsed=parseContact(v('cust-contact'));const manualAmountPaid=Number(old.manualAmountPaid||0);
-  const inv={...old,id:old.id||uid(),number:num,customer:custName,customerId:selectedCustomerId||old.customerId||null,customerContact:v('cust-contact'),customerPhone:parsed.phone||old.customerPhone||'',customerEmail:parsed.email||old.customerEmail||'',customerAddress:v('cust-address'),customerCity:v('cust-city'),customerStateCode:placeOfSupplyCode,customerState:placeOfSupplyState,customerGST:v('cust-gst'),product:v('cust-product'),issued:v('inv-issued'),due:v('inv-due'),status:v('inv-status')||'unpaid',grand,sub,disc,taxableValue,taxRate,tax,cgst,sgst,utgst,igst,taxType,localTaxName,supplierStateCode,supplierState,placeOfSupplyCode,placeOfSupplyState,cess:totals.cess||0,taxLines:totals.taxLines||[],taxComputationVersion:'GST-V3',taxPreviewVersion:'GST-V4-PREVIEW',taxMode:v('inv-tax-mode')||'auto',exportMethod:v('inv-export-method')||'',exportCountry:v('inv-export-country')||'',shippingBill:v('inv-shipping-bill')||'',portCode:v('inv-port-code')||'',items:lineItems.map(it=>({...it})),pm:v('pm-name'),createdBy:v('created-by'),manualAmountPaid,amountPaid:Number(old.amountPaid||manualAmountPaid),balanceDue:Math.max(0,grand-Number(old.amountPaid||manualAmountPaid)),withholdingDraft:v77Withholding(totals),paymentState:old.paymentState||(v('inv-status')==='paid'?'paid':v('inv-status')==='partial'?'partially_paid':'unpaid'),createdAt:old.createdAt||now(),updatedAt:now()};
+  const inv={...old,id:old.id||uid(),number:num,customer:custName,customerId:selectedCustomerId||old.customerId||null,customerContact:v('cust-contact'),customerPhone:parsed.phone||old.customerPhone||'',customerEmail:parsed.email||old.customerEmail||'',customerAddress:v('cust-address'),customerCity:v('cust-city'),customerStateCode:placeOfSupplyCode,customerState:placeOfSupplyState,customerGST:v('cust-gst'),product:v('cust-product'),issued:v('inv-issued'),due:v('inv-due'),status:v('inv-status')||'unpaid',grand,sub,disc,taxableValue,taxRate,tax,cgst,sgst,utgst,igst,taxType,localTaxName,supplierStateCode,supplierState,placeOfSupplyCode,placeOfSupplyState,cess:totals.cess||0,taxLines:totals.taxLines||[],taxBreakdown:{taxable:totals.taxableValue,cgst:totals.cgst,sgst:totals.sgst,utgst:totals.utgst,igst:totals.igst,cess:totals.cess||0,grand:totals.grand},taxComputationVersion:'GST-V3',taxPreviewVersion:'GST-V4-PREVIEW',taxMode:v('inv-tax-mode')||'auto',exportMethod:v('inv-export-method')||'',exportCountry:v('inv-export-country')||'',shippingBill:v('inv-shipping-bill')||'',portCode:v('inv-port-code')||'',items:lineItems.map(it=>({...it})),businessBranchId:window.v13Branch?.selectedId?.()||'default',businessBranchSnapshot:window.v13Branch?.selected?.()||null,pm:v('pm-name'),createdBy:v('created-by'),manualAmountPaid,amountPaid:Number(old.amountPaid||manualAmountPaid),balanceDue:Math.max(0,grand-Number(old.amountPaid||manualAmountPaid)),withholdingDraft:v77Withholding(totals),paymentState:old.paymentState||(v('inv-status')==='paid'?'paid':v('inv-status')==='partial'?'partially_paid':'unpaid'),createdAt:old.createdAt||now(),updatedAt:now()};
   if(inv.status==='paid'&&!old.paymentLinkId&&Number(inv.amountPaid||0)===0){inv.manualAmountPaid=grand;inv.amountPaid=grand;inv.balanceDue=0;inv.paymentState='paid';}
   if(existingIndex>=0){DB.invoices[existingIndex]=inv;logActivity('inv-edit','Invoice updated',num);}else{DB.invoices.push(inv);logActivity('inv-create','Invoice created',num+' for '+custName+' ₹'+fmt(grand));}
   upsertInvoiceEarning(inv);
-  currentEditingInvoiceId=inv.id;persistDB();linkSavedInvoiceToQuotation(inv);if(existingIndex<0)bumpInvoiceNumber();renderDashboard();renderInvList();renderFinanceSummary();if(document.getElementById('page-finance')?.classList.contains('active')){renderEarnings();renderPLReport();renderBalanceSheet();}renderCurrentInvoicePaymentSummary();if(!options.silent)toast(existingIndex>=0?'✅ Invoice and linked earnings updated':'✅ Invoice saved and added to earnings');return inv;
+  if(!(await v13ConfirmInvoiceCommit(v13BeforeDB))){return null;}
+  currentEditingInvoiceId=inv.id;await linkSavedInvoiceToQuotation(inv);if(existingIndex<0)bumpInvoiceNumber();renderDashboard();renderInvList();renderFinanceSummary();if(document.getElementById('page-finance')?.classList.contains('active')){renderEarnings();renderPLReport();renderBalanceSheet();}renderCurrentInvoicePaymentSummary();if(!options.silent)toast(existingIndex>=0?'✅ Invoice and linked earnings updated':'✅ Invoice saved and added to earnings');return inv;
 }
 
 function resetInvoiceForm(){
@@ -3505,6 +3552,7 @@ function resetInvoiceForm(){
 function loadInvoiceIntoForm(inv){
   pendingQuotationId=null;const qtag=document.getElementById('q-invoice-origin');if(qtag){qtag.hidden=!inv.quotationNumber;qtag.textContent=inv.quotationNumber?'📑 Quotation reference: '+inv.quotationNumber:'';}
   currentEditingInvoiceId=inv.id;selectedCustomerId=inv.customerId||null;set('inv-number',inv.number||'');set('inv-issued',inv.issued||'');set('inv-due',inv.due||'');set('inv-status',inv.status||'unpaid');set('inv-tax-mode',inv.taxMode||'auto');set('inv-export-method',inv.exportMethod||'WOPAY');set('inv-export-country',inv.exportCountry||'');set('inv-shipping-bill',inv.shippingBill||'');set('inv-port-code',inv.portCode||'');updateTaxInvoiceMode();set('cust-product',inv.product||'');set('cust-name',inv.customer||'');set('cust-contact',inv.customerContact||[inv.customerPhone,inv.customerEmail].filter(Boolean).join(' · '));set('cust-address',inv.customerAddress||'');set('cust-city',inv.customerCity||'');set('cust-gst',inv.customerGST||'');set('cust-state',inv.placeOfSupplyCode||inv.customerStateCode||gstStateCodeFromGstin(inv.customerGST)||'');set('pm-name',inv.pm||'');set('created-by',inv.createdBy||'');set('disc-val',inv.disc||0);set('tax-rate',invoiceTaxRate(inv));const wd=inv.withholdingDraft||{};[['v77-tds-mode',wd.tdsmode||'none'],['v77-tds-rate',wd.tdsRate||0],['v77-tcs-mode',wd.tcsmode||'none'],['v77-tcs-rate',wd.tcsRate||0],['v77-tan',wd.tan||''],['v77-tax-notes',wd.notes||'']].forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val;});v81ApplyTdsRate(true);if(wd.tdsSubtype){const sub=document.getElementById('v81-tds-subtype');if(sub&&[...sub.options].some(o=>o.value===wd.tdsSubtype))sub.value=wd.tdsSubtype;}const cs=document.getElementById('cust-select');if(cs&&selectedCustomerId)cs.value=selectedCustomerId;
+  window.v13Branch?.select?.(inv.businessBranchId||'default');
   lineItems=(inv.items||[]).map(it=>({...it}));if(!lineItems.length)lineItems=[{id:uid(),desc:'',qty:1,rate:0}];renderLineItems();generateInvoice();renderCurrentInvoicePaymentSummary();toast('✏️ Invoice '+inv.number+' loaded for editing');
 }
 function generateInvoice(){
@@ -3874,6 +3922,7 @@ function v75PrintDocument(id){
  const name={credit:'CREDIT NOTE',debit:'DEBIT NOTE','rcm-self':'SELF-INVOICE — REVERSE CHARGE','rcm-pay':'PAYMENT VOUCHER — REVERSE CHARGE'}[d.type];
  const business=getBusinessSettings();
  const html=`<!doctype html><html><head><title>${esc(d.number)}</title><style>body{font:14px Arial;max-width:780px;margin:35px auto;color:#102b45}header{border-bottom:2px solid #163f64;padding-bottom:20px}h1{font-size:24px}dt{font-weight:bold;margin-top:12px}dd{margin:4px 0 8px}footer{margin-top:40px;border-top:1px solid #aaa;padding-top:15px}</style></head><body><header><h1>${esc(name)}</h1><p>${esc(business.legalName||business.brandName||'')}</p><p>GSTIN: ${esc(business.gstin||'Not recorded')} · ${esc(business.address||'')}</p></header><p><strong>DRAFT — NOT ISSUED · SUBJECT TO TAX REVIEW</strong></p><dl><dt>Document number</dt><dd>${esc(d.number)}</dd><dt>Date</dt><dd>${esc(d.date)}</dd><dt>Original invoice reference</dt><dd>${esc(d.original||'Not applicable')}</dd><dt>Counterparty</dt><dd>${esc(d.party)} · GSTIN ${esc(d.gstin||'Not registered / not supplied')}</dd><dt>Supply / adjustment</dt><dd>${esc(d.description||'—')}</dd><dt>Taxable amount</dt><dd>₹${fmt(d.base)}</dd><dt>Tax amount (review required)</dt><dd>₹${fmt(d.tax)}</dd><dt>Total</dt><dd>₹${fmt(d.amount)}</dd><dt>Legal basis (RCM, where applicable)</dt><dd>${esc(d.basis||'N/A')}</dd></dl><footer>Unverified draft. Do not use for statutory issuance or GST return filing without checking legal particulars and applicable tax.</footer>
+
 </body></html>`;
  const w=window.open('','_blank');if(!w){toast('Allow popups to print draft',true);return;}w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),300);
 }
@@ -4067,5 +4116,25 @@ document.addEventListener('DOMContentLoaded',()=>{try{const d=JSON.parse(localSt
 <link rel="stylesheet" href="css/v93-suite.css">
 <script src="js/v93-suite-core.js"></script>
 <script src="js/v93-suite.js"></script>
+<style>
+/* V13: consistent with established navy-and-white INCENTIFY visual system */
+.v13-quote-fields,.v13-ledger-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+.v13-quote-fields label,.v13-ledger-form label,.v13-ledger-filters label{display:grid;gap:5px;color:#294d6b;font:600 11px Arial,sans-serif;min-width:0}
+.v13-quote-fields input,.v13-ledger-form input,.v13-ledger-form select,.v13-ledger-filters input,.v13-ledger-filters select{box-sizing:border-box;width:100%;min-width:0;border:1px solid #cad9e6;background:#f8fbff;padding:10px;border-radius:7px;color:#143a59;font-size:12px}
+.v13-quote-head,.v13-ledger-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:16px 0}
+#v13-q-items input{width:100%;min-width:65px;padding:8px;border:1px solid #cad9e6;border-radius:5px;font-size:12px}
+#v13-q-items td:first-child{min-width:190px}#v13-q-items td:nth-child(2){min-width:90px}
+.v13-q-total{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;color:#123a61;font-weight:700}
+.v13-q-total small{font-size:10px;font-weight:400;color:#75889a}.v13-muted{color:#7891a4;font-size:10px}
+.v13-ledger-panel{margin:15px 0}.v13-ledger-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.v13-ledger-metrics div{border:1px solid #d6e3ef;background:#f8fbff;padding:12px;border-radius:9px}
+.v13-ledger-metrics small{display:block;color:#6c8397;font-size:10px;text-transform:uppercase}
+.v13-ledger-metrics strong{display:block;color:#123d63;font-size:18px;margin-top:6px}.v13-wide{grid-column:span 2}
+.v13-invoice-profile{padding:13px;border:1px solid #d4e4ee;border-radius:10px;margin:14px 0;background:#fff;max-width:880px;display:flex;flex-direction:column;gap:7px}
+.v13-invoice-profile strong{font:700 12px Arial;color:#123d63}.v13-invoice-profile input{padding:9px;border:1px solid #d6e4ed;border-radius:6px;background:#f7fbfd;color:#36516a}.v13-invoice-profile small{color:#6d8294;font-size:10px}
+@media(max-width:800px){.v13-quote-fields,.v13-ledger-form{grid-template-columns:repeat(2,minmax(0,1fr))}.v13-ledger-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.v13-wide{grid-column:span 2}}
+@media(max-width:550px){.v13-quote-fields,.v13-ledger-form{grid-template-columns:1fr}.v13-wide{grid-column:auto}}
+</style>
+<script src="js/v13-workflows.js"></script>
 </body>
 </html>
