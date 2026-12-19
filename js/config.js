@@ -1,5 +1,5 @@
 window.INCENTIFY_CONFIG = Object.freeze({
- VERSION:'13.0.0',COMPANY:'INCENTIFY Private Limited',TAGLINE:'We Grow Together',
+ VERSION:'13.1.0',COMPANY:'INCENTIFY Private Limited',TAGLINE:'We Grow Together',
  API_URL:'', SESSION_KEY:'incentify_erp_session_v9',
  USER_KEY:'incentify_erp_user_v9',POLL_MS:20000
 });

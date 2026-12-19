@@ -1,4 +1,4 @@
-name: Deploy INCENTIFY ERP V13 (GitHub frontend only)
+name: Deploy INCENTIFY ERP V13.1 (GitHub frontend only)
 on:
   push:
     branches: [main]
@@ -23,15 +23,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify V13 source and transport
-        run: npm run verify && npm run test:gateway && npm run test:v13
-      - name: Build V13 GitHub Pages app
+      - name: Verify V13.1 source and transport
+        run: npm run verify && npm run test:gateway && npm run test:v13 && npm run test:v131
+      - name: Build V13.1 GitHub Pages app
         env:
           INCENTIFY_ERP_API_URL: ${{ vars.INCENTIFY_ERP_API_URL }}
         run: npm run build
       - name: Check build excludes backend files
         run: npm run test:deploy
-      - name: Require live INCENTIFY-admin V13 backend before publishing
+      - name: Require live INCENTIFY-admin V13.1 backend before publishing
         env:
           INCENTIFY_ERP_API_URL: ${{ vars.INCENTIFY_ERP_API_URL }}
         run: node scripts/check-live-backend-v13.js

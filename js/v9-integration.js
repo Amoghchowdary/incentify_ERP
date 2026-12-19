@@ -4,7 +4,7 @@
 (()=>{'use strict';
 const sources={catalog:'incentify_v79_items',quotations:'incentify_v70_quotations_local',gstDocuments:'incentify_v75_gst_document_drafts',caReviews:'incentify_v78_ca_drafts'};
 const prefs={businessTax:['incentify_v83_gst_preferences','incentify_v84_tax_defaults','incentify_v79_tax_preferences','incentify_v85-local-ui-setup','incentify_v84_mcp_connection']};
-const live=()=>!!window.INCENTIFY_CONFIG?.BRIDGE_URL;
+const live=()=>!!(window.INCENTIFY_CONFIG?.API_URL||window.INCENTIFY_CONFIG?.BRIDGE_URL);
 const call=(action,data={})=>window.incentifyApi.call(action,{token:window.IncentifyAuth.token(),...data});
 const notice=(msg,error=false)=>{let el=document.getElementById('v9-sync-status');if(!el){el=document.createElement('div');el.id='v9-sync-status';el.setAttribute('role','status');el.style.cssText='position:fixed;right:12px;bottom:8px;z-index:1000;max-width:320px;background:#f8fafc;color:#173456;border:1px solid #b6c9d7;border-radius:6px;padding:7px 11px;font:12px Arial';document.body.appendChild(el)}el.textContent=msg;el.style.borderColor=error?'#b91c1c':'#b6c9d7';};
 const parse=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return fallback;}};
@@ -25,7 +25,14 @@ let connected=false,sectionRevisions={},queue=Promise.resolve(),unsynced=new Set
 async function init(){if(!live())return;connected=false;
  try{const response=await call('v9GetWorkspace'),space=response.workspace||{};
   sectionRevisions=response.sectionRevisions||{};
-  for(const key of Object.keys(sources))if(!unsynced.has(key))hydrate(key,space[key]??[]);
+  for(const key of Object.keys(sources))if(!unsynced.has(key)){
+    const remote=space[key]??[], local=read(key);
+    if(key==='catalog'&&Array.isArray(remote)&&!remote.length&&Array.isArray(local)&&local.length){
+      // Avoid destroying local legacy catalogue on the first connected load.
+      unsynced.add(key);unsyncedDrafts.set(key,{value:local,expectedRevision:sectionRevisions[key]??0});
+      notice('Local service catalogue retained. Administrator: review and sync it to Google Sheets.',true);
+    } else hydrate(key,remote);
+  }
   if(!unsynced.has('businessTax'))hydrate('businessTax',space.businessTax??{});
   connected=true;lastError='';notice('Google Sheets connected · Company workspace loaded');
  }catch(err){lastError=err.message;notice('Google Sheets not connected: '+err.message,true);throw err;}
@@ -51,6 +58,19 @@ function attach(){
 const api=window.electronAPI;if(api&&typeof api.loadData==='function'){
  const original=api.loadData;api.loadData=async function(...args){const state=await original.apply(this,args);try{await init();}catch(err){console.error('INCENTIFY secondary workspace synchronization failed',err);}return state;};
 }
+window.v131SyncCatalog=async function(){
+ const status=document.getElementById('v131-catalog-sync-status');
+ try{
+   if(!connected)await init();
+   const value=read('catalog');if(!Array.isArray(value))throw Error('No saved items to sync.');
+   if(!window.confirm('Publish '+value.length+' saved items to the shared company catalogue in Google Sheets?'))return;
+   const revision=sectionRevisions.catalog??0;
+   const r=await call('v9PutWorkspace',{section:'catalog',value,expectedSectionRevision:revision});
+   if(!r?.success)throw Error(r?.message||'Cloud did not confirm catalogue sync');
+   sectionRevisions.catalog=r.sectionRevision;unsynced.delete('catalog');unsyncedDrafts.delete('catalog');
+   if(status)status.textContent='✓ Shared catalogue saved to Google Sheets.';
+ }catch(e){if(status)status.textContent='Not saved: '+e.message;notice('Catalogue sync failed: '+e.message,true);}
+};
 window.v94WorkspaceSync={retry:async()=>{if(!connected)await init();for(const section of [...unsynced]){const draft=unsyncedDrafts.get(section);if(!draft)continue;const current=sectionRevisions[section]??0;if(current!==draft.expectedRevision)throw Error('Section '+section+' changed on the server; reconcile the local draft before retrying.');const res=await call('v9PutWorkspace',{section,value:draft.value,expectedSectionRevision:current});sectionRevisions[section]=res.sectionRevision;hydrate(section,draft.value);unsynced.delete(section);unsyncedDrafts.delete(section);}return{success:true};},status:()=>({connected,unsynced:[...unsynced],lastError,sectionRevisions:{...sectionRevisions}})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach);else attach();
 })();

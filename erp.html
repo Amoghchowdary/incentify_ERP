@@ -483,6 +483,11 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
     <div class="form-row single">
       <div class="field-group"><label>PAN / GST</label><input type="text" id="cm-gst" placeholder="Optional; GSTIN auto-detects State"></div>
     </div>
+    <section id="v131-subscriptions" class="v131-services" aria-label="Customer services and recurring billing">
+      <div class="v131-services-head"><div><h3>Services taken by this customer</h3><p>Select from saved Items / Services. Keep an agreed billing schedule for each service.</p></div><button type="button" class="btn-secondary" onclick="v131CustomerServices.add()">+ Add Service</button></div>
+      <div id="v131-service-rows"></div>
+      <p class="v131-services-note">Recurring billing is scheduled here; invoices are created for review before issuing. No automatic charge or email is initiated.</p>
+    </section>
     <div class="modal-actions">
       <button class="btn-primary" onclick="saveCustomerModal()">Save Customer</button>
       <button class="btn-secondary" onclick="closeModal('cust-modal')">Cancel</button>
@@ -619,7 +624,7 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
     </details>
     <div class="v87-actions"><button type="button" class="btn-primary" onclick="v87SaveItem()">Save item</button><span id="v79-catalog-status" class="v79-hint" role="status"></span></div>
   </section>
-  <section class="v79-catalog-card"><h3>Saved products &amp; services</h3><div class="v87-table-scroll"><table class="v79-catalog-table"><thead><tr><th>Name</th><th>Type</th><th>HSN / SAC</th><th>Rate</th><th>GST</th><th>Cess</th><th>Actions</th></tr></thead><tbody id="v79-catalog-list"></tbody></table></div></section>
+  <section class="v79-catalog-card"><h3>Saved products &amp; services</h3><p class="v79-hint">Items are shared through INCENTIFY Google Sheets. If this device has older local-only items, review them and select Sync Saved Items.</p><button type="button" class="btn-secondary" onclick="v131SyncCatalog()">↻ Sync Saved Items to Google Sheets</button><span id="v131-catalog-sync-status" role="status" class="v79-hint"></span><div class="v87-table-scroll"><table class="v79-catalog-table"><thead><tr><th>Name</th><th>Type</th><th>HSN / SAC</th><th>Rate</th><th>GST</th><th>Cess</th><th>Actions</th></tr></thead><tbody id="v79-catalog-list"></tbody></table></div></section>
 </div>
 <div class="page" id="page-quotation">
   <div class="page-title">📑 Quotations</div>
@@ -834,8 +839,8 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
       <div class="form-section">
         <div class="form-section-title">Signatories</div>
         <div class="form-row">
-          <div class="field-group"><label>Product Manager Name</label><input type="text" id="pm-name" placeholder="Name"></div>
-          <div class="field-group"><label>Invoice Created By</label><input type="text" id="created-by" placeholder="Your name"></div>
+          <div class="field-group"><label>Product Manager Name (optional)</label><input type="text" id="pm-name" placeholder="Name"></div>
+          <div class="field-group"><label>Invoice Created By (optional)</label><input type="text" id="created-by" placeholder="Your name"></div>
         </div>
       </div>
       <section id="v86-acceptance" class="v86-card"><h3>How will the customer pay?</h3><fieldset class="v86-radio-field"><legend>Payment methods shown on the invoice</legend><label><input type="radio" name="v86-payment" value="upi" onchange="v86PaymentChanged()"> UPI QR</label><label><input type="radio" name="v86-payment" value="bank" onchange="v86PaymentChanged()"> Bank transfer</label><label><input type="radio" name="v86-payment" value="razorpay" onchange="v86PaymentChanged()"> Razorpay link</label><label><input type="radio" name="v86-payment" value="none" checked onchange="v86PaymentChanged()"> No payment instructions</label></fieldset><p id="v86-payment-hint" class="v86-hint">Choose a payment method to add its details to the invoice.</p></section>
@@ -895,9 +900,9 @@ body.v80-sales-workspace>.page.active{margin-left:236px!important;width:calc(100
           <div id="prev-export-endorsement" style="font-size:9px;margin-top:8px;line-height:1.5;font-weight:600"></div><section id="v86-preview-payment" class="v86-preview-payment" hidden aria-label="Invoice payment instructions"></section>
           <div class="inv-thankyou" id="prev-thankyou">Thank you for your business</div>
           <div class="inv-footer">
-            <div>
-              <div class="sign-label">Product Manager Sign</div><div class="sign-line"></div><div class="sign-name" id="prev-pm">—</div>
-              <div style="margin-top:8px"><div class="sign-label">Invoice Created By</div><div class="sign-line"></div><div class="sign-name" id="prev-created">—</div></div>
+            <div id="v131-optional-signatures" style="display:none">
+              <div id="v131-pm-signature" style="display:none"><div class="sign-label">Product Manager Sign</div><div class="sign-line"></div><div class="sign-name" id="prev-pm"></div></div>
+              <div id="v131-created-signature" style="display:none;margin-top:8px"><div class="sign-label">Invoice Created By</div><div class="sign-line"></div><div class="sign-name" id="prev-created"></div></div>
             </div>
             <div class="inv-auth-block">
               <img class="inv-sign-img" id="prev-sign" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR4nGP8//8/AwMDAwMTAxQAADAGAwG63ES+AAAAAElFTkSuQmCC" alt="Signature">
@@ -2326,10 +2331,11 @@ function renderCustomers(query){
     <div class="customer-card-name">${esc(c.name)}</div>
     ${c.company?`<div class="customer-card-company">🏢 ${esc(c.company)}</div>`:''}
     <div class="customer-card-detail">
-      ${c.phone?`📞 ${esc(c.phone)}<br>`:''}${c.email?`✉️ ${esc(c.email)}<br>`:''}${c.city?`📍 ${esc(c.city)}<br>`:''}${c.state?`🗺️ ${esc(gstStateName(c.state))}<br>`:''}${c.gst?`🪪 ${esc(c.gst)}`:''}
+      ${c.phone?`📞 ${esc(c.phone)}<br>`:''}${c.email?`✉️ ${esc(c.email)}<br>`:''}${c.city?`📍 ${esc(c.city)}<br>`:''}${c.state?`🗺️ ${esc(gstStateName(c.state))}<br>`:''}${c.gst?`🪪 ${esc(c.gst)}`:''}${window.v131CustomerServices?.summary(c)||''}
     </div>
     <div class="customer-card-actions">
       <button class="action-btn btn-mark-paid" onclick="useCustomerForInvoice('${c.id}')">+ Invoice</button>
+      ${(c.services||[]).some(s=>s.status!=='paused')?`<button class="action-btn" style="background:#e9f5ff;color:#124b74" onclick="v131CustomerServices.prepareInvoice('${esc(c.id)}')">↻ Bill Services</button>`:''}
       <button class="action-btn" style="background:#eef0ff;color:#4f5bff" onclick="openCustModal('${c.id}')">✏️ Edit</button>
       <button class="action-btn btn-delete" onclick="deleteCustomer('${c.id}')">🗑</button>
     </div>
@@ -2344,12 +2350,18 @@ function openCustModal(custId){
     const el=document.getElementById('cm-'+f);
     if(el) el.value=c?c[f]||'':'';
   });
+  window.v131CustomerServices?.show(c?.services||[]);
   document.getElementById('cust-modal').classList.add('open');
 }
-function saveCustomerModal(){
+async function saveCustomerModal(){
   const name=document.getElementById('cm-name').value.trim();
   if(!name){toast('⚠️ Name required',true);return;}
-  const data={name,company:v('cm-company'),phone:v('cm-phone'),email:v('cm-email'),address:v('cm-address'),city:v('cm-city'),state:v('cm-state')||gstStateCodeFromGstin(v('cm-gst')),gst:v('cm-gst')};
+  let services=[];
+  try{services=window.v131CustomerServices?.read()||[];}
+  catch(error){toast('⚠️ '+error.message,true);return;}
+  const previousCustomers=JSON.parse(JSON.stringify(DB.customers));
+  const previousActivity=JSON.parse(JSON.stringify(DB.activityLog));
+  const data={name,company:v('cm-company'),phone:v('cm-phone'),email:v('cm-email'),address:v('cm-address'),city:v('cm-city'),state:v('cm-state')||gstStateCodeFromGstin(v('cm-gst')),gst:v('cm-gst'),services,updatedAt:now()};
   if(editingCustId){
     const c=DB.customers.find(x=>x.id===editingCustId);
     if(c){Object.assign(c,data);logActivity('cust-edit','Customer updated',name);}
@@ -2357,7 +2369,13 @@ function saveCustomerModal(){
     DB.customers.push({id:uid(),...data,createdAt:now()});
     logActivity('cust-add','Customer added',name);
   }
-  persistDB();closeModal('cust-modal');renderCustomers();refreshCustSelect();toast('👥 Customer saved');
+  try{
+    if(!isElectron||typeof eAPI.saveData!=='function')throw Error('A live Google Sheets connection is required to save customer subscriptions.');
+    const result=await eAPI.saveData(DB);
+    if(!result?.success)throw Error(result?.message||'Cloud save was not confirmed');
+    closeModal('cust-modal');renderCustomers();refreshCustSelect();toast('👥 Customer and services saved to Google Sheets');
+  }catch(error){DB.customers=previousCustomers;DB.activityLog=previousActivity;renderCustomers();toast('❌ Customer was NOT saved: '+error.message,true);}
+
 }
 function deleteCustomer(id){
   const c=DB.customers.find(x=>x.id===id);
@@ -2542,6 +2560,21 @@ function calcTotals(){
 document.getElementById('tax-rate').addEventListener('input',calcTotals);
 document.getElementById('cm-gst')?.addEventListener('input',()=>{const code=gstStateCodeFromGstin(v('cm-gst'));if(code)document.getElementById('cm-state').value=code;});
 
+// V13.1: Share lexically scoped customer/invoice data with the customer services module.
+function v131ListCustomers(){return DB?.customers||[];}
+function v131ApplyServiceLines(items){lineItems=items;renderLineItems();generateInvoice();}
+
+// V13.1: Optional name blocks are omitted entirely when the field is empty.
+function v131ToggleSignatures(){
+ const pm=(document.getElementById('prev-pm')?.textContent||'').trim();
+ const created=(document.getElementById('prev-created')?.textContent||'').trim();
+ const root=document.getElementById('v131-optional-signatures');
+ const a=document.getElementById('v131-pm-signature'),b=document.getElementById('v131-created-signature');
+ if(a)a.style.display=pm?'':'none';
+ if(b)b.style.display=created?'':'none';
+ if(root)root.style.display=(pm||created)?'':'none';
+}
+
 // ── INVOICE ───────────────────────────────────────────────
 function generateInvoice(){
   applyBusinessSettings();
@@ -2551,8 +2584,8 @@ function generateInvoice(){
   set('prev-cust-name',document.getElementById('cust-name').value||'Customer Name');
   const stateCode=document.getElementById('cust-state').value||gstStateCodeFromGstin(document.getElementById('cust-gst').value);const det=[document.getElementById('cust-contact').value,document.getElementById('cust-address').value,document.getElementById('cust-city').value,stateCode?'Place of Supply: '+gstStateName(stateCode)+' ('+stateCode+')':'',document.getElementById('cust-gst').value?'GST/PAN: '+document.getElementById('cust-gst').value:''].filter(Boolean);
   document.getElementById('prev-cust-detail').innerHTML=det.join('<br>')||'—';
-  set('prev-pm',document.getElementById('pm-name').value||'—');
-  set('prev-created',document.getElementById('created-by').value||'—');
+  set('prev-pm',esc(document.getElementById('pm-name').value||''));
+  set('prev-created',esc(document.getElementById('created-by').value||''));v131ToggleSignatures();
   const status=document.getElementById('inv-status').value;
   const sm={paid:['#e8f5ee','var(--green)','✓ PAID'],unpaid:['#fff8e6','#b07d00','⏳ UNPAID'],partial:['#eef0ff','#4f5bff','◑ PARTIALLY PAID']};
   const[bg,col,lbl]=sm[status]||sm.unpaid;
@@ -2582,8 +2615,8 @@ function saveInvoice(){
     status:document.getElementById('inv-status').value,
     grand,sub,tax,disc,cess:taxResult.cess,taxComputationVersion:'GST-V3',items:lineItems.map(x=>({...x})),taxBreakdown:{taxable:taxResult.taxableValue,cgst:taxResult.cgst,sgst:taxResult.sgst,utgst:taxResult.utgst,igst:taxResult.igst,cess:taxResult.cess,grand:taxResult.grand},paymentPreference:typeof v86ReadPayment==='function'?v86ReadPayment():null,
     complianceV72:v72ReadInvoiceFields(),
-    pm:document.getElementById('pm-name').value,
-    createdBy:document.getElementById('created-by').value,
+    pm:document.getElementById('pm-name').value.trim(),
+    createdBy:document.getElementById('created-by').value.trim(),
     createdAt:existing>=0?DB.invoices[existing].createdAt:now(),
     updatedAt:now()
   };
@@ -3537,7 +3570,7 @@ async function saveInvoice(options={}){
   generateInvoice();const totals=calculateInvoiceTaxBreakdown(true);if(!totals.valid){toast('⚠️ '+totals.error,true);return null;}const {sub,disc,taxableValue,taxRate,tax,cgst,sgst,utgst,igst,taxType,localTaxName,supplierStateCode,supplierState,placeOfSupplyCode,placeOfSupplyState,grand}=totals;
   const v13BeforeDB=JSON.parse(JSON.stringify(DB));
   const existingIndex=DB.invoices.findIndex(i=>i.id===currentEditingInvoiceId||i.number===num);const old=existingIndex>=0?DB.invoices[existingIndex]:{};const parsed=parseContact(v('cust-contact'));const manualAmountPaid=Number(old.manualAmountPaid||0);
-  const inv={...old,id:old.id||uid(),number:num,customer:custName,customerId:selectedCustomerId||old.customerId||null,customerContact:v('cust-contact'),customerPhone:parsed.phone||old.customerPhone||'',customerEmail:parsed.email||old.customerEmail||'',customerAddress:v('cust-address'),customerCity:v('cust-city'),customerStateCode:placeOfSupplyCode,customerState:placeOfSupplyState,customerGST:v('cust-gst'),product:v('cust-product'),issued:v('inv-issued'),due:v('inv-due'),status:v('inv-status')||'unpaid',grand,sub,disc,taxableValue,taxRate,tax,cgst,sgst,utgst,igst,taxType,localTaxName,supplierStateCode,supplierState,placeOfSupplyCode,placeOfSupplyState,cess:totals.cess||0,taxLines:totals.taxLines||[],taxBreakdown:{taxable:totals.taxableValue,cgst:totals.cgst,sgst:totals.sgst,utgst:totals.utgst,igst:totals.igst,cess:totals.cess||0,grand:totals.grand},taxComputationVersion:'GST-V3',taxPreviewVersion:'GST-V4-PREVIEW',taxMode:v('inv-tax-mode')||'auto',exportMethod:v('inv-export-method')||'',exportCountry:v('inv-export-country')||'',shippingBill:v('inv-shipping-bill')||'',portCode:v('inv-port-code')||'',items:lineItems.map(it=>({...it})),businessBranchId:window.v13Branch?.selectedId?.()||'default',businessBranchSnapshot:window.v13Branch?.selected?.()||null,pm:v('pm-name'),createdBy:v('created-by'),manualAmountPaid,amountPaid:Number(old.amountPaid||manualAmountPaid),balanceDue:Math.max(0,grand-Number(old.amountPaid||manualAmountPaid)),withholdingDraft:v77Withholding(totals),paymentState:old.paymentState||(v('inv-status')==='paid'?'paid':v('inv-status')==='partial'?'partially_paid':'unpaid'),createdAt:old.createdAt||now(),updatedAt:now()};
+  const inv={...old,id:old.id||uid(),number:num,customer:custName,customerId:selectedCustomerId||old.customerId||null,customerContact:v('cust-contact'),customerPhone:parsed.phone||old.customerPhone||'',customerEmail:parsed.email||old.customerEmail||'',customerAddress:v('cust-address'),customerCity:v('cust-city'),customerStateCode:placeOfSupplyCode,customerState:placeOfSupplyState,customerGST:v('cust-gst'),product:v('cust-product'),issued:v('inv-issued'),due:v('inv-due'),status:v('inv-status')||'unpaid',grand,sub,disc,taxableValue,taxRate,tax,cgst,sgst,utgst,igst,taxType,localTaxName,supplierStateCode,supplierState,placeOfSupplyCode,placeOfSupplyState,cess:totals.cess||0,taxLines:totals.taxLines||[],taxBreakdown:{taxable:totals.taxableValue,cgst:totals.cgst,sgst:totals.sgst,utgst:totals.utgst,igst:totals.igst,cess:totals.cess||0,grand:totals.grand},taxComputationVersion:'GST-V3',taxPreviewVersion:'GST-V4-PREVIEW',taxMode:v('inv-tax-mode')||'auto',exportMethod:v('inv-export-method')||'',exportCountry:v('inv-export-country')||'',shippingBill:v('inv-shipping-bill')||'',portCode:v('inv-port-code')||'',items:lineItems.map(it=>({...it})),businessBranchId:window.v13Branch?.selectedId?.()||'default',businessBranchSnapshot:window.v13Branch?.selected?.()||null,pm:v('pm-name').trim(),createdBy:v('created-by').trim(),manualAmountPaid,amountPaid:Number(old.amountPaid||manualAmountPaid),balanceDue:Math.max(0,grand-Number(old.amountPaid||manualAmountPaid)),withholdingDraft:v77Withholding(totals),paymentState:old.paymentState||(v('inv-status')==='paid'?'paid':v('inv-status')==='partial'?'partially_paid':'unpaid'),createdAt:old.createdAt||now(),updatedAt:now()};
   if(inv.status==='paid'&&!old.paymentLinkId&&Number(inv.amountPaid||0)===0){inv.manualAmountPaid=grand;inv.amountPaid=grand;inv.balanceDue=0;inv.paymentState='paid';}
   if(existingIndex>=0){DB.invoices[existingIndex]=inv;logActivity('inv-edit','Invoice updated',num);}else{DB.invoices.push(inv);logActivity('inv-create','Invoice created',num+' for '+custName+' ₹'+fmt(grand));}
   upsertInvoiceEarning(inv);
@@ -3556,7 +3589,7 @@ function loadInvoiceIntoForm(inv){
   lineItems=(inv.items||[]).map(it=>({...it}));if(!lineItems.length)lineItems=[{id:uid(),desc:'',qty:1,rate:0}];renderLineItems();generateInvoice();renderCurrentInvoicePaymentSummary();toast('✏️ Invoice '+inv.number+' loaded for editing');
 }
 function generateInvoice(){
-  applyBusinessSettings();set('prev-number',v('inv-number')||'—');set('prev-issued',v('inv-issued')||'—');set('prev-due',v('inv-due')||'—');set('prev-cust-name',v('cust-name')||'Customer Name');const stateCode=v('cust-state')||gstStateCodeFromGstin(v('cust-gst'));const det=[v('cust-contact'),v('cust-address'),v('cust-city'),stateCode?'Place of Supply: '+gstStateName(stateCode)+' ('+stateCode+')':'',v('cust-gst')?'GST/PAN: '+v('cust-gst'):''].filter(Boolean);document.getElementById('prev-cust-detail').innerHTML=det.map(esc).join('<br>')||'—';set('prev-pm',v('pm-name')||'—');set('prev-created',v('created-by')||'—');const status=v('inv-status');const sm={paid:['#e8f5ee','var(--green)','✓ PAID'],unpaid:['#fff8e6','#b07d00','⏳ UNPAID'],partial:['#eef0ff','#4f5bff','◑ PARTIALLY PAID']};const [bg,col,lbl]=sm[status]||sm.unpaid;document.getElementById('prev-status-wrap').innerHTML=`<div class="inv-status-badge" style="background:${bg};color:${col}">${lbl}</div>`;document.getElementById('prev-items').innerHTML=lineItems.length?lineItems.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.desc)||'—'}</td><td style="text-align:right">${it.qty}</td><td style="text-align:right">₹${fmt(it.rate)}</td><td style="text-align:right">₹${fmt(it.qty*it.rate)}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:#aaa;padding:10px;font-size:9.5px">No items added yet</td></tr>';calcTotals();renderInvoicePaymentBlock();
+  applyBusinessSettings();set('prev-number',v('inv-number')||'—');set('prev-issued',v('inv-issued')||'—');set('prev-due',v('inv-due')||'—');set('prev-cust-name',v('cust-name')||'Customer Name');const stateCode=v('cust-state')||gstStateCodeFromGstin(v('cust-gst'));const det=[v('cust-contact'),v('cust-address'),v('cust-city'),stateCode?'Place of Supply: '+gstStateName(stateCode)+' ('+stateCode+')':'',v('cust-gst')?'GST/PAN: '+v('cust-gst'):''].filter(Boolean);document.getElementById('prev-cust-detail').innerHTML=det.map(esc).join('<br>')||'—';set('prev-pm',esc(v('pm-name')||''));set('prev-created',esc(v('created-by')||''));v131ToggleSignatures();const status=v('inv-status');const sm={paid:['#e8f5ee','var(--green)','✓ PAID'],unpaid:['#fff8e6','#b07d00','⏳ UNPAID'],partial:['#eef0ff','#4f5bff','◑ PARTIALLY PAID']};const [bg,col,lbl]=sm[status]||sm.unpaid;document.getElementById('prev-status-wrap').innerHTML=`<div class="inv-status-badge" style="background:${bg};color:${col}">${lbl}</div>`;document.getElementById('prev-items').innerHTML=lineItems.length?lineItems.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.desc)||'—'}</td><td style="text-align:right">${it.qty}</td><td style="text-align:right">₹${fmt(it.rate)}</td><td style="text-align:right">₹${fmt(it.qty*it.rate)}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:#aaa;padding:10px;font-size:9.5px">No items added yet</td></tr>';calcTotals();renderInvoicePaymentBlock();
 }
 function renderInvoicePaymentBlock(){ /* Payment links intentionally stay outside invoice documents. */ }
 function renderCurrentInvoicePaymentSummary(){
@@ -4136,5 +4169,17 @@ document.addEventListener('DOMContentLoaded',()=>{try{const d=JSON.parse(localSt
 @media(max-width:550px){.v13-quote-fields,.v13-ledger-form{grid-template-columns:1fr}.v13-wide{grid-column:auto}}
 </style>
 <script src="js/v13-workflows.js"></script>
+<style>
+/* V13.1 customer services: native INCENTIFY card styling */
+.v131-services{border:1px solid #d3e2ed;border-radius:10px;background:#f8fbff;padding:12px;margin:14px 0}
+.v131-services-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.v131-services h3{font-size:13px;color:#173d5e;margin:2px 0 5px}.v131-services p{font-size:11px;color:#607789;margin:3px 0 9px}
+.v131-service-row{border:1px solid #d4e3ed;background:#fff;padding:10px;border-radius:8px;margin:8px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.v131-service-row label{display:grid;gap:4px;font:600 11px Arial;color:#28506f}.v131-service-row input,.v131-service-row select{min-width:0;width:100%;box-sizing:border-box;border:1px solid #c9dce9;border-radius:5px;padding:7px;font:12px Arial;color:#123951}
+.v131-service-row .v131-row-actions{grid-column:1/-1;display:flex;align-items:center;gap:12px}.v131-service-row button{border:1px solid #e9c7c7;background:#fff5f5;color:#aa3434;border-radius:5px;padding:6px 9px;cursor:pointer}
+.v131-customer-summary{margin-top:9px;border-top:1px solid #e4ecf3;padding-top:8px;color:#214864;font:11px/1.65 Arial}.v131-service-note{font-size:10px;color:#617d93}
+@media(max-width:700px){.v131-service-row{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:470px){.v131-service-row{grid-template-columns:1fr}}
+</style>
+<script src="js/v131-customer-services.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
-  "name": "incentify-erp-v13-github",
-  "version": "13.0.0",
+  "name": "incentify-erp-v13-1-github",
+  "version": "13.1.0",
   "private": true,
   "description": "INCENTIFY V13 frontend only; separate INCENTIFY-admin Apps Script backend and private MCP adapter",
   "scripts": {
@@ -9,7 +9,8 @@
     "test:v13": "node scripts/test-v13-ui.js",
     "build": "node scripts/build-v13.js",
     "test:deploy": "node scripts/test-deployment-v13.js",
-    "preflight": "npm run verify && npm run test:gateway && npm run test:v13 && npm run build && npm run test:deploy"
+    "preflight": "npm run verify && npm run test:gateway && npm run test:v13 && npm run test:v131 && npm run build && npm run test:deploy",
+    "test:v131": "node scripts/test-v131.js"
   },
   "engines": {
     "node": ">=20"

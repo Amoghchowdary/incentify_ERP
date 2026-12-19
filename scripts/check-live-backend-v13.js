@@ -10,7 +10,7 @@ if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)
   if(!res.ok)throw Error('HTTP '+res.status);
   const raw=await res.text();result=JSON.parse(raw);
  }catch(e){throw Error('INCENTIFY ADMIN backend health unavailable; block GitHub publication. '+e.message)}
- if(result.version!=='13.0.0'||result.status!=='ONLINE'||result.transport!=='HTML_SERVICE_MESSAGE_PORT'||result.frontendOrigin!=='https://amoghchowdary.github.io')
+ if(result.version!=='13.1.0'||result.status!=='ONLINE'||result.transport!=='HTML_SERVICE_MESSAGE_PORT'||result.frontendOrigin!=='https://amoghchowdary.github.io')
    throw Error('Release blocked: expected INCENTIFY ADMIN backend V13 ONLINE with GitHub origin; response='+JSON.stringify(result).slice(0,600));
  console.log('PASS LIVE BACKEND GATE: V13 ONLINE, INCENTIFY-admin backend ready for browser acceptance.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});
